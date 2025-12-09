@@ -1,0 +1,54 @@
+<?php
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\SubjectController;
+use App\Http\Controllers\SectionController;
+// Public read-only endpoints
+Route::get('/departments', [DepartmentController::class, 'index']);
+Route::get('/departments/{department}', [DepartmentController::class, 'show']);
+
+// Public user creation (registration)
+Route::post('/users', [UserController::class, 'store']);
+
+Route::middleware(['auth:sanctum'])->group(function () {
+    Route::get('/user', function (Request $request) {
+        return $request->user();
+    });
+
+    Route::get('/users', [UserController::class, 'index']);
+    Route::get('/users/students', [UserController::class, 'students']);
+    Route::get('/users/teachers', [UserController::class, 'teachers']);
+    Route::get('/users/registration-requests', [UserController::class, 'registrationRequests']);
+    Route::get('/users/registration-requests/{user}', [UserController::class, 'getRegistrationRequest']);
+    Route::post('/users/registration-requests/{user}/approve', [UserController::class, 'approveRegistrationRequest']);
+    Route::post('/users/registration-requests/{user}/reject', [UserController::class, 'rejectRegistrationRequest']);
+    Route::get('/users/{user}', [UserController::class, 'show']);
+    Route::put('/users/{user}', [UserController::class, 'update']);
+    Route::patch('/users/{user}', [UserController::class, 'update']);
+    Route::delete('/users/{user}', [UserController::class, 'destroy']);
+
+    // Departments write operations
+    Route::post('/departments', [DepartmentController::class, 'store']);
+    Route::put('/departments/{department}', [DepartmentController::class, 'update']);
+    Route::patch('/departments/{department}', [DepartmentController::class, 'update']);
+    Route::delete('/departments/{department}', [DepartmentController::class, 'destroy']);
+
+    // Subjects CRUD
+    Route::get('/subjects', [SubjectController::class, 'index']);
+    Route::get('/subjects/{subject}', [SubjectController::class, 'show']);
+    Route::post('/subjects', [SubjectController::class, 'store']);
+    Route::put('/subjects/{subject}', [SubjectController::class, 'update']);
+    Route::patch('/subjects/{subject}', [SubjectController::class, 'update']);
+    Route::delete('/subjects/{subject}', [SubjectController::class, 'destroy']);
+
+    // Sections CRUD
+    Route::get('/sections', [SectionController::class, 'index']);
+    Route::get('/sections/{section}', [SectionController::class, 'show']);
+    Route::post('/sections', [SectionController::class, 'store']);
+    Route::put('/sections/{section}', [SectionController::class, 'update']);
+    Route::patch('/sections/{section}', [SectionController::class, 'update']);
+    Route::delete('/sections/{section}', [SectionController::class, 'destroy']);
+});
