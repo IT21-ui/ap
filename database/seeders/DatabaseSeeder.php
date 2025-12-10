@@ -20,7 +20,7 @@ class DatabaseSeeder extends Seeder
         User::firstOrCreate(
             ['email' => 'user@admin.com'],
             [
-                'password' => 'system@admin123',
+                'password' => 'admin@123',
                 'email_verified_at' => now(),
                 'first_name' => 'System',
                 'last_name' => 'Administrator',

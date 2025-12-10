@@ -76,6 +76,14 @@ class SubjectController extends Controller
 
         $subject->update($validated);
 
+        // Detach subject from sections that no longer match its department/year level
+        $subject->sections()
+            ->where(function ($q) use ($subject) {
+                $q->where('sections.department_id', '!=', $subject->department_id)
+                  ->orWhere('sections.year_level', '!=', $subject->year_level);
+            })
+            ->detach();
+
         $subject->load(['department', 'sections']);
 
         return response()->json($subject);

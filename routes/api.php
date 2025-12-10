@@ -6,6 +6,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\SectionController;
+use App\Http\Controllers\ClassController;
 // Public read-only endpoints
 Route::get('/departments', [DepartmentController::class, 'index']);
 Route::get('/departments/{department}', [DepartmentController::class, 'show']);
@@ -51,4 +52,24 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::put('/sections/{section}', [SectionController::class, 'update']);
     Route::patch('/sections/{section}', [SectionController::class, 'update']);
     Route::delete('/sections/{section}', [SectionController::class, 'destroy']);
+
+    // Classes CRUD
+    Route::get('/classes', [ClassController::class, 'index']);
+    Route::get('/classes/{class}', [ClassController::class, 'show']);
+    Route::post('/classes', [ClassController::class, 'store']);
+    Route::put('/classes/{class}', [ClassController::class, 'update']);
+    Route::patch('/classes/{class}', [ClassController::class, 'update']);
+    Route::delete('/classes/{class}', [ClassController::class, 'destroy']);
+
+    // Section subjects management
+    Route::post('/sections/{section}/subjects', [SectionController::class, 'addSubjects']);
+    Route::delete('/sections/{section}/subjects', [SectionController::class, 'removeSubjects']);
+    Route::post('/sections/{section}/subjects/{subject}', [SectionController::class, 'addSubject']);
+    Route::delete('/sections/{section}/subjects/{subject}', [SectionController::class, 'removeSubject']);
+
+    // Section students management
+    Route::post('/sections/{section}/students', [SectionController::class, 'addStudents']);
+    Route::delete('/sections/{section}/students', [SectionController::class, 'removeStudents']);
+    Route::post('/sections/{section}/students/{user}', [SectionController::class, 'addStudent']);
+    Route::delete('/sections/{section}/students/{user}', [SectionController::class, 'removeStudent']);
 });

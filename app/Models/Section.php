@@ -24,6 +24,13 @@ class Section extends Model
         'room'
     ];
 
+    /**
+     * @var list<string>
+     */
+    protected $appends = [
+        'subjectIds',
+    ];
+
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
@@ -37,5 +44,14 @@ class Section extends Model
     public function students(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function getSubjectIdsAttribute(): array
+    {
+        // Use fully-qualified column to avoid ambiguous 'id' in join queries
+        return $this->subjects()->pluck('subjects.id')->all();
     }
 }
