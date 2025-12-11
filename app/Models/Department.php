@@ -51,6 +51,6 @@ class Department extends Model
      */
     public function teachers(): HasMany
     {
-        return $this->users()->where('role', 'teacher');
+        return $this->users()->where('role', 'instructor');
     }
 }

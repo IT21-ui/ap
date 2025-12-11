@@ -46,6 +46,11 @@ class Section extends Model
         return $this->hasMany(User::class);
     }
 
+    public function classes(): HasMany
+    {
+        return $this->hasMany(CourseClass::class, 'section_id');
+    }
+
     /**
      * @return list<int>
      */

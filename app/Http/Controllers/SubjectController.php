@@ -32,6 +32,7 @@ class SubjectController extends Controller
         $subjects = $query
             ->with('department')
             ->with('sections')
+            ->withCount('classes')
             ->orderBy('code')
             ->paginate($perPage);
 
@@ -40,7 +41,8 @@ class SubjectController extends Controller
 
     public function show(Subject $subject): JsonResponse
     {
-        $subject->load(['department', 'sections']);
+        $subject->load(['department', 'sections'])
+            ->loadCount('classes');
 
         return response()->json($subject);
     }

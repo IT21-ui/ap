@@ -6,6 +6,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -64,5 +65,15 @@ class User extends Authenticatable
     public function subjects(): BelongsToMany
     {
         return $this->belongsToMany(Subject::class)->withTimestamps();
+    }
+
+    public function teachingClasses(): HasMany
+    {
+        return $this->hasMany(CourseClass::class, 'teacher_id');
+    }
+
+    public function classes(): BelongsToMany
+    {
+        return $this->belongsToMany(CourseClass::class, 'class_user')->withTimestamps();
     }
 }

@@ -6,6 +6,8 @@ use App\Models\CourseClass;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Validator;
 
 class ClassController extends Controller
 {
@@ -46,10 +48,19 @@ class ClassController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
             'section_id' => ['nullable', 'integer', 'exists:sections,id'],
-            'teacher_id' => ['required', 'integer', 'exists:users,id'],
+            'teacher_id' => [
+                'required',
+                'integer',
+                'exists:users,id',
+                Rule::unique('course_classes', 'teacher_id')->where(function ($query) use ($request) {
+                    return $query
+                        ->where('subject_id', $request->input('subject_id'))
+                        ->where('section_id', $request->input('section_id'));
+                }),
+            ],
             'department_id' => ['required', 'integer', 'exists:departments,id'],
             'schedules' => ['nullable', 'array'],
             'schedules.*.day' => ['required_with:schedules', 'integer'],
@@ -57,7 +68,62 @@ class ClassController extends Controller
             'schedules.*.timeEnd' => ['required_with:schedules', 'string'],
             'studentIds' => ['nullable', 'array'],
             'studentIds.*' => ['integer', 'exists:users,id'],
+        ], [
+            'teacher_id.unique' => 'Teacher has already the same class with the subject and section.',
         ]);
+
+        $validator->after(function ($validator) use ($request) {
+            $teacherId = $request->input('teacher_id');
+            $schedules = $request->input('schedules', []);
+
+            if (empty($teacherId) || empty($schedules)) {
+                return;
+            }
+
+            $existingClasses = CourseClass::query()
+                ->where('teacher_id', $teacherId)
+                ->whereNotNull('schedules')
+                ->get(['id', 'schedules']);
+
+            foreach ($schedules as $index => $schedule) {
+                if (! isset($schedule['day'], $schedule['timeStart'], $schedule['timeEnd'])) {
+                    continue;
+                }
+
+                $day = $schedule['day'];
+                $start = $schedule['timeStart'];
+                $end = $schedule['timeEnd'];
+
+                foreach ($existingClasses as $class) {
+                    $classSchedules = $class->schedules ?? [];
+
+                    foreach ($classSchedules as $existingSchedule) {
+                        if (! isset($existingSchedule['day'], $existingSchedule['timeStart'], $existingSchedule['timeEnd'])) {
+                            continue;
+                        }
+
+                        if ($existingSchedule['day'] !== $day) {
+                            continue;
+                        }
+
+                        $existingStart = $existingSchedule['timeStart'];
+                        $existingEnd = $existingSchedule['timeEnd'];
+
+                        // Overlap check: (start < existingEnd) && (end > existingStart)
+                        if ($start < $existingEnd && $end > $existingStart) {
+                            $validator->errors()->add(
+                                'schedules.' . $index,
+                                'Teacher\'s schedule overlaps with another class.'
+                            );
+
+                            return;
+                        }
+                    }
+                }
+            }
+        });
+
+        $validated = $validator->validate();
 
         $class = CourseClass::create($validated);
 
@@ -79,17 +145,32 @@ class ClassController extends Controller
             $class->students()->syncWithoutDetaching($allStudentIds);
         }
 
-        $class->load(['subject', 'section', 'teacher', 'department', 'schedules', 'students']);
+        $class->load(['subject', 'section', 'teacher', 'department', 'students']);
 
         return response()->json($class, 201);
     }
 
     public function update(Request $request, CourseClass $class): JsonResponse
     {
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'subject_id' => ['sometimes', 'required', 'integer', 'exists:subjects,id'],
             'section_id' => ['nullable', 'integer', 'exists:sections,id'],
-            'teacher_id' => ['sometimes', 'required', 'integer', 'exists:users,id'],
+            'teacher_id' => [
+                'sometimes',
+                'required',
+                'integer',
+                'exists:users,id',
+                Rule::unique('course_classes', 'teacher_id')
+                    ->ignore($class->id)
+                    ->where(function ($query) use ($request, $class) {
+                        $subjectId = $request->input('subject_id', $class->subject_id);
+                        $sectionId = $request->input('section_id', $class->section_id);
+
+                        return $query
+                            ->where('subject_id', $subjectId)
+                            ->where('section_id', $sectionId);
+                    }),
+            ],
             'department_id' => ['sometimes', 'required', 'integer', 'exists:departments,id'],
             'schedules' => ['nullable', 'array'],
             'schedules.*.day' => ['required_with:schedules', 'integer'],
@@ -97,7 +178,63 @@ class ClassController extends Controller
             'schedules.*.timeEnd' => ['required_with:schedules', 'string'],
             'studentIds' => ['nullable', 'array'],
             'studentIds.*' => ['integer', 'exists:users,id'],
+        ], [
+            'teacher_id.unique' => 'Teacher has already the same class with the subject and section.',
         ]);
+
+        $validator->after(function ($validator) use ($request, $class) {
+            $teacherId = $request->input('teacher_id', $class->teacher_id);
+            $schedules = $request->input('schedules', []);
+
+            if (empty($teacherId) || empty($schedules)) {
+                return;
+            }
+
+            $existingClasses = CourseClass::query()
+                ->where('teacher_id', $teacherId)
+                ->where('id', '!=', $class->id)
+                ->whereNotNull('schedules')
+                ->get(['id', 'schedules']);
+
+            foreach ($schedules as $index => $schedule) {
+                if (! isset($schedule['day'], $schedule['timeStart'], $schedule['timeEnd'])) {
+                    continue;
+                }
+
+                $day = $schedule['day'];
+                $start = $schedule['timeStart'];
+                $end = $schedule['timeEnd'];
+
+                foreach ($existingClasses as $existingClass) {
+                    $classSchedules = $existingClass->schedules ?? [];
+
+                    foreach ($classSchedules as $existingSchedule) {
+                        if (! isset($existingSchedule['day'], $existingSchedule['timeStart'], $existingSchedule['timeEnd'])) {
+                            continue;
+                        }
+
+                        if ($existingSchedule['day'] !== $day) {
+                            continue;
+                        }
+
+                        $existingStart = $existingSchedule['timeStart'];
+                        $existingEnd = $existingSchedule['timeEnd'];
+
+                        // Overlap check: (start < existingEnd) && (end > existingStart)
+                        if ($start < $existingEnd && $end > $existingStart) {
+                            $validator->errors()->add(
+                                'schedules.' . $index,
+                                'Teacher\'s schedule overlaps with another class.'
+                            );
+
+                            return;
+                        }
+                    }
+                }
+            }
+        });
+
+        $validated = $validator->validate();
 
         $class->update($validated);
 
@@ -119,7 +256,7 @@ class ClassController extends Controller
             $class->students()->sync($allStudentIds);
         }
 
-        $class->load(['subject', 'section', 'teacher', 'department', 'schedules', 'students']);
+        $class->load(['subject', 'section', 'teacher', 'department', 'students']);
 
         return response()->json($class);
     }

@@ -31,7 +31,7 @@ class SectionController extends Controller
         $sections = $query
             ->with('department')
             ->with(['students', 'subjects'])
-            ->withCount('students')
+            ->withCount(['students', 'classes'])
             ->orderBy('name')
             ->paginate($perPage);
 
@@ -41,7 +41,7 @@ class SectionController extends Controller
     public function show(Section $section): JsonResponse
     {
         $section->load(['department', 'students', 'subjects'])
-            ->loadCount('students');
+            ->loadCount(['students', 'classes']);
 
         return response()->json($section);
     }
