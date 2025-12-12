@@ -7,6 +7,7 @@ use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\ClassController;
+use App\Http\Controllers\StudentController;
 // Public read-only endpoints
 Route::get('/departments', [DepartmentController::class, 'index']);
 Route::get('/departments/{department}', [DepartmentController::class, 'show']);
@@ -72,4 +73,10 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::delete('/sections/{section}/students', [SectionController::class, 'removeStudents']);
     Route::post('/sections/{section}/students/{user}', [SectionController::class, 'addStudent']);
     Route::delete('/sections/{section}/students/{user}', [SectionController::class, 'removeStudent']);
+
+    // Student specific endpoints
+    Route::get('/students/{student}/schedule', [StudentController::class, 'getSchedule']);
+    Route::get('/students/{student}/subjects', [StudentController::class, 'getSubjects']);
+    Route::get('/students/{student}/grades', [StudentController::class, 'getGrades']);
+    Route::get('/students/{student}/attendance', [StudentController::class, 'getAttendance']);
 });

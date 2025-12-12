@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\Department;
 
 class CourseClass extends Model
@@ -20,15 +21,15 @@ class CourseClass extends Model
         'section_id',
         'teacher_id',
         'department_id',
-        'schedules',
     ];
 
     /**
      * @var array<string, string>
      */
     protected $casts = [
-        'schedules' => 'array',
     ];
+
+    protected $table = 'course_classes';
 
     public function department(): BelongsTo
     {
@@ -55,5 +56,10 @@ class CourseClass extends Model
         return $this->belongsToMany(User::class, 'class_user')
             ->where('role', 'student')
             ->withTimestamps();
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(Schedule::class, 'class_id');
     }
 }

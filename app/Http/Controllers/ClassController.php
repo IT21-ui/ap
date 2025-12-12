@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CourseClass;
 use App\Models\User;
+use App\Models\Schedule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -127,6 +128,19 @@ class ClassController extends Controller
 
         $class = CourseClass::create($validated);
 
+        // Save schedules to the schedules table
+        if (!empty($validated['schedules'])) {
+            foreach ($validated['schedules'] as $scheduleData) {
+                Schedule::create([
+                    'class_id' => $class->id,
+                    'day_of_week' => $scheduleData['day'],
+                    'start_time' => $scheduleData['timeStart'],
+                    'end_time' => $scheduleData['timeEnd'],
+                    'room' => $class->section->room ?? 'TBD',
+                ]);
+            }
+        }
+
         // Collect students from the class section (if any)
         $studentIdsFromSection = [];
         if (! empty($class->section_id)) {
@@ -145,7 +159,7 @@ class ClassController extends Controller
             $class->students()->syncWithoutDetaching($allStudentIds);
         }
 
-        $class->load(['subject', 'section', 'teacher', 'department', 'students']);
+        $class->load(['subject', 'section', 'teacher', 'department', 'students', 'schedules']);
 
         return response()->json($class, 201);
     }
@@ -178,6 +192,7 @@ class ClassController extends Controller
             'schedules.*.timeEnd' => ['required_with:schedules', 'string'],
             'studentIds' => ['nullable', 'array'],
             'studentIds.*' => ['integer', 'exists:users,id'],
+            'skipSectionStudents' => ['nullable', 'boolean'],
         ], [
             'teacher_id.unique' => 'Teacher has already the same class with the subject and section.',
         ]);
@@ -238,11 +253,33 @@ class ClassController extends Controller
 
         $class->update($validated);
 
+        // Handle schedules update
+        if (array_key_exists('schedules', $validated)) {
+            // Delete existing schedules
+            $class->schedules()->delete();
+            
+            // Create new schedules
+            if (!empty($validated['schedules'])) {
+                foreach ($validated['schedules'] as $scheduleData) {
+                    Schedule::create([
+                        'class_id' => $class->id,
+                        'day_of_week' => $scheduleData['day'],
+                        'start_time' => $scheduleData['timeStart'],
+                        'end_time' => $scheduleData['timeEnd'],
+                        'room' => $class->section->room ?? 'TBD',
+                    ]);
+                }
+            }
+        }
+
         // Rebuild the set of students for this class when studentIds/section changes
         if ($request->has('studentIds') || array_key_exists('section_id', $validated)) {
-            // Students from the (possibly updated) section
+            $explicitStudentIds = $validated['studentIds'] ?? [];
+            $skipSectionStudents = $validated['skipSectionStudents'] ?? false;
+            
+            // Only include section students if not skipping them
             $studentIdsFromSection = [];
-            if (! empty($class->section_id)) {
+            if (! $skipSectionStudents && ! empty($class->section_id)) {
                 $studentIdsFromSection = User::query()
                     ->where('section_id', $class->section_id)
                     ->where('role', 'student')
@@ -250,13 +287,12 @@ class ClassController extends Controller
                     ->all();
             }
 
-            $explicitStudentIds = $validated['studentIds'] ?? [];
             $allStudentIds = array_unique(array_merge($explicitStudentIds, $studentIdsFromSection));
 
             $class->students()->sync($allStudentIds);
         }
 
-        $class->load(['subject', 'section', 'teacher', 'department', 'students']);
+        $class->load(['subject', 'section', 'teacher', 'department', 'students', 'schedules']);
 
         return response()->json($class);
     }
